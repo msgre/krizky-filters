@@ -1259,3 +1259,18 @@ def test_many_values_respect_condition_on_column_named_type():
         c, "mista", "stitky", {"label": "Š", "many": True}, "", "type = 'hotel'"
     )
     assert [(v["value"], v["count"]) for v in values] == [("pes", 2), ("bazén", 1)]
+
+
+@pytest.mark.parametrize("condition", [None, "typ = 'kriz'"])
+@pytest.mark.parametrize("many", [False, True])
+def test_value_with_non_breaking_space_is_kept(condition, many):
+    """Values are stripped the same way as in krizky.db."""
+    c = sqlite3.connect(":memory:")
+    c.row_factory = sqlite3.Row
+    c.execute("CREATE TABLE mista (typ TEXT, obec TEXT, obec_slug TEXT)")
+    slug = '{"Zubří":"zubri"}' if many else "zubri"
+    for obec in ("Zubří", "\u00a0Zubří\u00a0"):
+        value = json.dumps([obec]) if many else obec
+        c.execute("INSERT INTO mista VALUES ('kriz', ?, ?)", (value, slug))
+    values = fetch_filter_values(c, "mista", "obec", {"many": many}, "", condition)
+    assert {(v["value"], v["count"]) for v in values} == {("Zubří", 2)}

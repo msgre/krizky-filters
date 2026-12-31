@@ -400,7 +400,7 @@ pages:
 Pro každou stránku s `filters:` plugin vygeneruje:
 
 - `<output>/jsons/<cesta-stránky>-filter.json` — pole záznamů s poli uvedenými v `filters.fields`. Adresáře v cestě zůstávají: `/mista.html` → `jsons/mista-filter.json`, `/typ/hotel/` → `jsons/typ/hotel/index-filter.json`
-
-Když má stránka `query.condition`, nabídka hodnot i jejich počty odpovídají jen záznamům, které podmínku splňují.
 - `<output>/krizky-filters/filters.css` — CSS pluginu (kopíruje se s přepsáním v každém buildu, i když žádná stránka nemá `filters:`; do HTML se vkládá jen na stránkách s `filters:`)
 - `<output>/krizky-filters/filters.js` — JS pluginu
+
+Když má stránka `query.condition`, nabídka hodnot i jejich počty odpovídají jen záznamům, které podmínku splňují.

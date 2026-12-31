@@ -44,6 +44,7 @@
     sortRecords,
     pagePath,
     pageFromPath,
+    publishUpdate,
   });
 
   // Finite number for finite `number` and non-empty numeric strings, else null.
@@ -687,18 +688,21 @@
     // Notify other scripts (e.g. custom widgets, map plugin) about the update.
     // `filteredRecords` gives references (no copy), so other plugins can react
     // to filter changes without re-implementing the matcher.
-    document.dispatchEvent(
-      new CustomEvent('krizky-filters:update', {
-        detail: {
-          filtered: filtered.length, // count (subset)
-          total: allRecords.length, // count (full dataset)
-          filteredRecords: filtered, // actual records that matched, in sorted order
-          sort: currentSort ? (currentSort.desc ? '-' : '') + currentSort.field : null,
-          activeState: Object.fromEntries([...state].map(([k, v]) => [k, [...v]])),
-          facets, // null when facets disabled
-        },
-      })
-    );
+    publishUpdate({
+      filtered: filtered.length, // count (subset)
+      total: allRecords.length, // count (full dataset)
+      filteredRecords: filtered, // actual records that matched, in sorted order
+      sort: currentSort ? (currentSort.desc ? '-' : '') + currentSort.field : null,
+      activeState: Object.fromEntries([...state].map(([k, v]) => [k, [...v]])),
+      facets, // null when facets disabled
+    });
+  }
+
+  // The event alone is not enough: a script that starts later (krizky-map waits for
+  // Leaflet) would miss the first one. It can read the same detail from lastUpdate.
+  function publishUpdate(detail) {
+    globalThis.krizkyFilters = { lastUpdate: detail };
+    document.dispatchEvent(new CustomEvent('krizky-filters:update', { detail }));
   }
 
   function renderCards(records) {

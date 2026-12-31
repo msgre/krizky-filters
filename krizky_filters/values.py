@@ -2,11 +2,9 @@
 
 import sqlite3
 import unicodedata
+from collections import Counter
 
 from krizky.db import fetch_distinct_categories, fetch_distinct_tags
-
-# Same whitespace as krizky.db strips from values; TRIM(x) alone strips only spaces.
-_SQL_WS = "char(9)||char(10)||char(11)||char(12)||char(13)||char(32)"
 
 
 def _sort_key_alpha(text: str) -> str:
@@ -105,26 +103,21 @@ def _fetch_value_counts(
     """Return {value: record_count} for a filter dimension.
 
     *condition* is applied in a subquery: joined with json_each(), columns named
-    ``type`` or ``id`` would be ambiguous.
+    ``type`` or ``id`` would be ambiguous. Values are stripped in Python as in krizky.db,
+    SQL TRIM() would leave for example non-breaking spaces.
     """
     source = (
         f"(SELECT * FROM [{main_table}] WHERE ({condition}))" if condition else f"[{main_table}]"
     )
     if many:
-        sql = (
-            f"SELECT TRIM(je.value, {_SQL_WS}), COUNT(*)"
-            f" FROM {source} t, json_each(t.[{dim_key}]) je"
-            f" WHERE TRIM(je.value, {_SQL_WS}) != ''"
-            f" GROUP BY 1"
-        )
+        sql = f"SELECT je.value, COUNT(*) FROM {source} t, json_each(t.[{dim_key}]) je GROUP BY 1"
     else:
-        sql = (
-            f"SELECT TRIM([{dim_key}], {_SQL_WS}), COUNT(*)"
-            f" FROM {source} t"
-            f" WHERE [{dim_key}] IS NOT NULL AND TRIM([{dim_key}], {_SQL_WS}) != ''"
-            f" GROUP BY 1"
-        )
-    return {row[0]: row[1] for row in conn.execute(sql).fetchall()}
+        sql = f"SELECT [{dim_key}], COUNT(*) FROM {source} t GROUP BY 1"
+    counts: Counter[str] = Counter()
+    for value, count in conn.execute(sql):
+        if text := str(value if value is not None else "").strip():
+            counts[text] += count
+    return counts
 
 
 def fetch_filter_values(
