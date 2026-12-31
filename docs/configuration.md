@@ -59,7 +59,7 @@ site:
 
 ### `fields` (list, povinné)
 
-Určuje, která pole záznamu se dostanou do filter JSONu (`/jsons/<page-stem>-filter.json`). Musí obsahovat:
+Určuje, která pole záznamu se dostanou do filter JSONu (`/jsons/<cesta-stránky>-filter.json`). Musí obsahovat:
 
 - **Pole potřebná pro filtrování**: sloupce s daty, nad kterými se filtruje. Pro dimenzi s `many: true` (JSON pole tagů) potřebuješ jak samotný sloupec (`stitky`), tak i jeho slug lookup (`stitky_slug`), protože JS převádí hodnoty na slugy přes tento lookup.
 - **Pole potřebná pro rendering karty**: vše, co použije `data-field` v [card templatu](card-template.md) — např. `slug`, `nazev`, `umisteni`, `pribeh`, `id_radku`, `vytvoreno`.
@@ -399,6 +399,8 @@ pages:
 
 Pro každou stránku s `filters:` plugin vygeneruje:
 
-- `<output>/jsons/<page-stem>-filter.json` — pole záznamů s poli uvedenými v `filters.fields`
+- `<output>/jsons/<cesta-stránky>-filter.json` — pole záznamů s poli uvedenými v `filters.fields`. Adresáře v cestě zůstávají: `/mista.html` → `jsons/mista-filter.json`, `/typ/hotel/` → `jsons/typ/hotel/index-filter.json`
+
+Když má stránka `query.condition`, nabídka hodnot i jejich počty odpovídají jen záznamům, které podmínku splňují.
 - `<output>/krizky-filters/filters.css` — CSS pluginu (kopíruje se s přepsáním v každém buildu, i když žádná stránka nemá `filters:`; do HTML se vkládá jen na stránkách s `filters:`)
 - `<output>/krizky-filters/filters.js` — JS pluginu

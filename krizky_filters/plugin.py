@@ -2,13 +2,13 @@
 
 import json
 import logging
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 from krizky.hooks import hookimpl
 from krizky.plugin_helpers import register_plugin_templates, replace_tree
 from krizky.render import render_config_str
 
-from krizky_filters.json_gen import generate_filter_json
+from krizky_filters.json_gen import filter_json_path, generate_filter_json
 from krizky_filters.values import _parse_sort, fetch_filter_values
 
 _log = logging.getLogger(__name__)
@@ -243,8 +243,7 @@ def _build_filter_config(page_cfg: dict, config: dict) -> dict:
     site_cfg = config.get("site", {})
     filters_cfg = page_cfg.get("filters", {})
     page_path = page_cfg.get("path", "/index.html")
-    stem = PurePosixPath(page_path.lstrip("/")).stem
-    json_url = f"/jsons/{stem}-filter.json"
+    json_url = f"/{filter_json_path(page_path)}"
 
     dimensions: dict = {}
     for dim_key, dim_cfg in _iter_dimensions(filters_cfg):
@@ -273,7 +272,7 @@ def _build_filter_config(page_cfg: dict, config: dict) -> dict:
 
     return {
         "jsonUrl": json_url,
-        "basePath": page_cfg.get("path", "/index.html"),
+        "basePath": page_path,
         "photosBaseUrl": photos_base_url,
         "pageSize": page_cfg.get("paginate_by") or site_cfg.get("paginate_by") or 0,
         "gridSelector": "[data-filter-grid]",
@@ -308,6 +307,7 @@ class FiltersPlugin:
                 continue
             filters_cfg = page_cfg["filters"]
             _warn_invalid_filters(page_name, filters_cfg)
+            condition = (page_cfg.get("query") or {}).get("condition")
             dims: dict = {}
             for dim_key, dim_cfg in _iter_dimensions(filters_cfg):
                 if dim_cfg.get("type") == "text":
@@ -336,7 +336,9 @@ class FiltersPlugin:
                     "label": dim_cfg["label"],
                     "type": dim_cfg.get("type", "multiselect"),
                     "many": dim_cfg.get("many", False),
-                    "values": fetch_filter_values(conn, main_table, dim_key, dim_cfg, url_template),
+                    "values": fetch_filter_values(
+                        conn, main_table, dim_key, dim_cfg, url_template, condition
+                    ),
                     "js_only": not url_template,
                 }
             if filters_cfg.get("sort_records") is not None:

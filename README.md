@@ -14,7 +14,7 @@ Ovládání, které bez JS nemá smysl (textové hledání a volby bez URL kateg
 - **Řazení výsledků** — `sort_records`, select „Řadit podle" nad poli záznamu, stav v URL (`?sort=-cena`), jen s JS
 - **Facety** (volitelné) — dynamicky přepočítávané počty a skrývání/graying nedostupných hodnot podle aktuálního výběru
 - **Konfigurovatelné řazení** — `count` (populární nahoře), `alpha` (abecedně) nebo multi-column syntax (`-count,alpha`)
-- **URL state** — číslo stránky v cestě (`/mista-2.html`), filtry v query params (`?typ=kriz&stitky=baroko`), funguje back/forward, bookmarking, sdílení odkazů
+- **URL state** — číslo stránky v cestě (`/mista-2.html`, u stránky v adresáři `/mista/2/`), filtry v query params (`?typ=kriz&stitky=baroko`), funguje back/forward, bookmarking, sdílení odkazů
 - **JS stránkování** — vlastní stránkování nad filtrovanými výsledky, stejná logika jako Python paginátor (window + boundary + ellipsis)
 - **Custom event** — `krizky-filters:update` po každé změně filtrů umožní připojit vlastní UI (comboboxy, counter, chip lišta)
 - **Přetěžování šablon** — všechny výchozí widgety jsou v samostatných Jinja2 souborech, projekt je jednoduše přebije umístěním souboru se stejným jménem do vlastního `templates/`

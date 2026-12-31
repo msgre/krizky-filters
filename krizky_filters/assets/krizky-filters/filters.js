@@ -42,6 +42,8 @@
     parseSortParam,
     compareSortValues,
     sortRecords,
+    pagePath,
+    pageFromPath,
   });
 
   // Finite number for finite `number` and non-empty numeric strings, else null.
@@ -253,20 +255,29 @@
 
   // ── URL state ─────────────────────────────────────────────────────────────
 
-  // Equivalent of Python render.page_path(): /base.html → /base-N.html for N>1.
+  // Equivalent of Python render.page_path() for N>1:
+  // /base.html → /base-N.html, /base/ → /base/N/.
   function pagePath(base, pageNum) {
     if (pageNum === 1) {
       return base;
+    }
+    if (base.endsWith('/')) {
+      return `${base}${pageNum}/`;
     }
     const dot = base.lastIndexOf('.');
     return dot < 0 ? `${base}-${pageNum}` : `${base.slice(0, dot)}-${pageNum}${base.slice(dot)}`;
   }
 
   // Parse current page number from URL path using the same scheme as server.
-  function pageFromPath(base) {
-    const path = location.pathname;
+  function pageFromPath(base, path) {
     if (path === base) {
       return 1;
+    }
+    if (base.endsWith('/')) {
+      const dir = path.startsWith(base)
+        ? path.slice(base.length).match(/^(\d+)(?:\/(?:index\.html)?)?$/)
+        : null;
+      return dir ? parseInt(dir[1], 10) : 1;
     }
     const dot = base.lastIndexOf('.');
     if (dot < 0) {
@@ -302,7 +313,7 @@
     currentSort = sortConfig
       ? parseSortParam(params.get(sortConfig.param), sortConfig.options)
       : null;
-    currentPage = pageFromPath(basePath);
+    currentPage = pageFromPath(basePath, location.pathname);
   }
 
   function serializeState() {

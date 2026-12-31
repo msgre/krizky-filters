@@ -5,6 +5,9 @@ import unicodedata
 
 from krizky.db import fetch_distinct_categories, fetch_distinct_tags
 
+# Same whitespace as krizky.db strips from values; TRIM(x) alone strips only spaces.
+_SQL_WS = "char(9)||char(10)||char(11)||char(12)||char(13)||char(32)"
+
 
 def _sort_key_alpha(text: str) -> str:
     """Locale-friendly sort key: strip diacritics so 'č' sorts near 'c'."""
@@ -97,21 +100,29 @@ def _fetch_value_counts(
     main_table: str,
     dim_key: str,
     many: bool,
+    condition: str | None = None,
 ) -> dict[str, int]:
-    """Return {value: record_count} for a filter dimension."""
+    """Return {value: record_count} for a filter dimension.
+
+    *condition* is applied in a subquery: joined with json_each(), columns named
+    ``type`` or ``id`` would be ambiguous.
+    """
+    source = (
+        f"(SELECT * FROM [{main_table}] WHERE ({condition}))" if condition else f"[{main_table}]"
+    )
     if many:
         sql = (
-            f"SELECT TRIM(je.value), COUNT(*)"
-            f" FROM [{main_table}], json_each([{main_table}].[{dim_key}]) je"
-            f" WHERE TRIM(je.value) != ''"
-            f" GROUP BY TRIM(je.value)"
+            f"SELECT TRIM(je.value, {_SQL_WS}), COUNT(*)"
+            f" FROM {source} t, json_each(t.[{dim_key}]) je"
+            f" WHERE TRIM(je.value, {_SQL_WS}) != ''"
+            f" GROUP BY 1"
         )
     else:
         sql = (
-            f"SELECT TRIM([{dim_key}]), COUNT(*)"
-            f" FROM [{main_table}]"
-            f" WHERE [{dim_key}] IS NOT NULL AND TRIM([{dim_key}]) != ''"
-            f" GROUP BY TRIM([{dim_key}])"
+            f"SELECT TRIM([{dim_key}], {_SQL_WS}), COUNT(*)"
+            f" FROM {source} t"
+            f" WHERE [{dim_key}] IS NOT NULL AND TRIM([{dim_key}], {_SQL_WS}) != ''"
+            f" GROUP BY 1"
         )
     return {row[0]: row[1] for row in conn.execute(sql).fetchall()}
 
@@ -122,6 +133,7 @@ def fetch_filter_values(
     dim_key: str,
     dim_cfg: dict,
     url_template: str = "",
+    condition: str | None = None,
 ) -> list[dict]:
     """Return distinct values for one filter dimension.
 
@@ -131,6 +143,9 @@ def fetch_filter_values(
 
     url_template is a string with {slug} placeholder, e.g. "/typ/{slug}.html".
     Resolution of the template is the caller's responsibility.
+
+    condition is the page's ``query.condition``: only values of matching records
+    are returned, with their counts.
     """
     slug_col = f"{dim_key}_slug"
     many = dim_cfg.get("many", False)
@@ -140,7 +155,9 @@ def fetch_filter_values(
         if many
         else fetch_distinct_categories(conn, main_table, dim_key, slug_col)
     )
-    counts = _fetch_value_counts(conn, main_table, dim_key, many)
+    counts = _fetch_value_counts(conn, main_table, dim_key, many, condition)
+    if condition:
+        pairs = [(v, s) for v, s in pairs if v in counts]
 
     values = [
         {

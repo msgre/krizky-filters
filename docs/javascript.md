@@ -96,7 +96,7 @@ Plugin ukládá stav do URL — stejný formát jako server-side stránkování:
 
 ```
 Základ:       /vsechna-mista.html
-Stránka N:    /vsechna-mista-N.html
+Stránka N:    /vsechna-mista-N.html   (stránka v adresáři: /mista/N/)
 Filtry:       ?typ=kriz&stitky=baroko,hrbitov
 Kombinace:    /vsechna-mista-2.html?typ=kriz&stitky=baroko
 ```
