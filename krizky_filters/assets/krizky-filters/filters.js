@@ -45,6 +45,7 @@
     pagePath,
     pageFromPath,
     publishUpdate,
+    photoSrcset,
   });
 
   // Finite number for finite `number` and non-empty numeric strings, else null.
@@ -705,6 +706,11 @@
     document.dispatchEvent(new CustomEvent('krizky-filters:update', { detail }));
   }
 
+  // "{id}_thumb.jpg 330w, {id}_small.jpg 680w" → srcset of one photo.
+  function photoSrcset(pattern, paddedId) {
+    return pattern.replaceAll('{id}', paddedId);
+  }
+
   function renderCards(records) {
     const tmpl = document.getElementById('card-template');
     if (!tmpl) {
@@ -782,6 +788,13 @@
         const size = el.dataset.photoSize || 'thumb';
         const fmt = el.dataset.photoFormat || 'jpg';
         const paddedId = String(rowId).padStart(pad, '0');
+        // Responsive variants go first, so that the browser doesn't load `src` in vain.
+        const sources = el.closest('picture')?.querySelectorAll('source') ?? [];
+        [...sources, el].forEach((node) => {
+          if (node.dataset.photoSrcset) {
+            node.srcset = photoSrcset(node.dataset.photoSrcset, paddedId);
+          }
+        });
         el.src = `${config.photosBaseUrl}/${paddedId}_${size}.${fmt}`;
         el.hidden = false;
         // Apply focal point if krizky-photos exposed one for this photo.
