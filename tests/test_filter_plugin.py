@@ -1210,3 +1210,67 @@ def test_sort_records_unhashable_param(conn, caplog):
     config = _sort_config({"param": ["cena"], "options": _SORT_OPTIONS})
     assert _run_extra_vars(conn, config, caplog) == []
     assert _page_filters(conn, config)["mista"]["_sort_records"]["options"] == _SORT_OPTIONS
+
+
+# ── Stránky v adresářích a stránka s podmínkou ────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        ("/mista.html", "jsons/mista-filter.json"),
+        ("/typ/hotel.html", "jsons/typ/hotel-filter.json"),
+        ("/typ/hotel/", "jsons/typ/hotel/index-filter.json"),
+        ("/typ/hotel/index.html", "jsons/typ/hotel/index-filter.json"),
+        ("/", "jsons/index-filter.json"),
+    ],
+)
+def test_filter_json_keeps_directories(tmp_path, minimal_config, path, expected):
+    """The written file and the URL in the page config are the same."""
+    page_cfg = {**minimal_config["site"]["pages"]["vsechna_mista"], "path": path}
+    generate_filter_json(page_cfg, [{"slug": path}], tmp_path, path)
+    assert json.loads((tmp_path / expected).read_text())[0]["slug"] == path
+    assert _build_filter_config(page_cfg, minimal_config)["jsonUrl"] == f"/{expected}"
+
+
+def test_values_respect_page_condition(conn, minimal_config):
+    minimal_config["site"]["pages"]["vsechna_mista"]["query"] = {"condition": "typ = 'kriz'"}
+    ctx = FiltersPlugin().extra_template_vars(minimal_config, None, conn)
+    dims = ctx["page_filters"]["vsechna_mista"]
+    assert [(v["value"], v["count"]) for v in dims["typ"]["values"]] == [("kriz", 2)]
+    counts = {v["value"]: v["count"] for v in dims["datace"]["values"]}
+    assert counts == {"19. stol.": 1, "18. stol.": 1}
+
+
+def test_many_values_respect_condition_on_column_named_type():
+    """json_each() has a column ``type`` too."""
+    c = sqlite3.connect(":memory:")
+    c.row_factory = sqlite3.Row
+    c.execute("CREATE TABLE mista (type TEXT, stitky TEXT, stitky_slug TEXT)")
+    c.executemany(
+        "INSERT INTO mista VALUES (?, ?, ?)",
+        [
+            ("hotel", '["bazén","pes"]', '{"bazén":"bazen","pes":"pes"}'),
+            ("hotel", '["pes\\n"]', '{"pes":"pes"}'),
+            ("penzion", '["kolo"]', '{"kolo":"kolo"}'),
+        ],
+    )
+    values = fetch_filter_values(
+        c, "mista", "stitky", {"label": "Š", "many": True}, "", "type = 'hotel'"
+    )
+    assert [(v["value"], v["count"]) for v in values] == [("pes", 2), ("bazén", 1)]
+
+
+@pytest.mark.parametrize("condition", [None, "typ = 'kriz'"])
+@pytest.mark.parametrize("many", [False, True])
+def test_value_with_non_breaking_space_is_kept(condition, many):
+    """Values are stripped the same way as in krizky.db."""
+    c = sqlite3.connect(":memory:")
+    c.row_factory = sqlite3.Row
+    c.execute("CREATE TABLE mista (typ TEXT, obec TEXT, obec_slug TEXT)")
+    slug = '{"Zubří":"zubri"}' if many else "zubri"
+    for obec in ("Zubří", "\u00a0Zubří\u00a0"):
+        value = json.dumps([obec]) if many else obec
+        c.execute("INSERT INTO mista VALUES ('kriz', ?, ?)", (value, slug))
+    values = fetch_filter_values(c, "mista", "obec", {"many": many}, "", condition)
+    assert {(v["value"], v["count"]) for v in values} == {("Zubří", 2)}

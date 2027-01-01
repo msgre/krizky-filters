@@ -13,7 +13,7 @@ Při každé změně filtru JS:
 3. Projde všechny `data-field*` elementy a dosadí hodnoty z JSON dat záznamu
 4. Vloží klony do gridu
 
-**Design goal:** karta je definována na jednom místě (Jinja2 partial). SSR loop používá plný `picture()` macro pro maximální kvalitu obrázků, JS varianta používá lightweight `<img>` s dynamicky sestavovaným src. To vyžaduje dvě odděleně šablony — plné `_karta.html` pro SSR a lightweight `_karta_filter.html` pro JS.
+**Design goal:** karta je definována na jednom místě (Jinja2 partial). SSR loop používá plný `picture()` macro pro maximální kvalitu obrázků, JS varianta skládá adresy fotek z čísla záznamu. To vyžaduje dvě odděleně šablony — plné `_karta.html` pro SSR a lightweight `_karta_filter.html` pro JS.
 
 ## `data-field`
 
@@ -95,7 +95,7 @@ Sestaví URL fotky z ID záznamu, velikosti a formátu — používá `sources.p
      data-photo-size="thumb"
      data-photo-format="jpg"
      data-photo-pad="3"
-     alt="{{ record.nazev }}"
+     alt=""
      loading="lazy">
 ```
 
@@ -112,6 +112,31 @@ JS:
 - Nastaví `el.src` a připne `onload` (odebere `.placeholder` z parent `[data-thumb]`) a `onerror` (schová `<img>`)
 - Když ID chybí nebo `photosBaseUrl` není nastaven, element skryje
 - Pokud je nainstalován plugin `krizky-photos` a pro dané ID existuje záznam ve `window.krizkyPhotos.focalPoints`, nastaví na elementu `style.objectPosition` — obrázek zůstane vycentrovaný na stejný bod jako v SSR verzi (např. hlavy postav)
+
+### `data-photo-srcset` — varianty pro různé displeje
+
+Jedna velikost je na jemném displeji rozmazaná, nebo zbytečně velká. Když má karta z šablony `<picture>`, dejte ho i do předlohy. Místo `srcset` napište `data-photo-srcset` se zástupným `{id}`, za které JS dosadí číslo fotky doplněné nulami:
+
+```html
+<picture>
+  <source data-photo-srcset="https://cdn.example.com/{id}_thumb.avif 330w, https://cdn.example.com/{id}_small.avif 680w"
+          sizes="(max-width:520px) 100vw, 25vw" type="image/avif">
+  <img src=""
+       data-field-photo="id_radku"
+       data-photo-size="thumb"
+       data-photo-srcset="https://cdn.example.com/{id}_thumb.jpg 330w, https://cdn.example.com/{id}_small.jpg 680w"
+       sizes="(max-width:520px) 100vw, 25vw"
+       alt=""
+       loading="lazy">
+</picture>
+```
+
+- Atribut platí pro `<img data-field-photo>` a pro `<source>` ve stejném `<picture>`. `data-photo-size` zůstává jako záloha v `src`.
+- Adresy, formáty, šířky a `sizes` mají být stejné jako na kartě z šablony. Prohlížeč pak po filtrování vybere stejný soubor a nestahuje ho znovu.
+- Všechny fotky musí mít všechny uvedené varianty. Když se vybraná nenačte, `onerror` schová `<img>` jako u jedné velikosti.
+- `{id}` nepište do skutečného `srcset`, prohlížeč by takovou adresu hned začal stahovat.
+
+`alt` nechte prázdný. Předloha se vykreslí jednou s prvním záznamem a JS `alt` nemění, takže by všechny karty měly popisek podle prvního místa. Název je hned pod fotkou.
 
 Pattern pro placeholder chování:
 
@@ -186,7 +211,7 @@ Datum musí být v JSONu jako ISO string (např. `"2026-08-15"` nebo `"2026-08-1
          data-field-photo="id_radku"
          data-photo-size="thumb"
          data-photo-format="jpg"
-         alt="{{ record.nazev }}"
+         alt=""
          loading="lazy">
   </div>
 
@@ -220,7 +245,7 @@ Datum musí být v JSONu jako ISO string (např. `"2026-08-15"` nebo `"2026-08-1
 - Přesná fotografie pro každý záznam
 
 **JS karta** (v `<template id="card-template">`):
-- Prostý `<img src="…thumb.jpg">` — JS klonuje a přehrává jen `src`, ne celý `<picture>` strom
+- Prostý `<img src="…thumb.jpg">`, nebo `<picture>` s `data-photo-srcset`. Makro `picture()` tu použít nejde, vykreslilo by fotku prvního záznamu
 - Menší HTML overhead
 - Fallback při chybějícím obrázku (onerror)
 

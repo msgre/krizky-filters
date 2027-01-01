@@ -1,6 +1,6 @@
 # JavaScript API
 
-Plugin JS `filters.js` je čistý vanilla ES2020, žádné závislosti, spouští se jako IIFE. Neexportuje globální objekt — komunikuje s externím kódem přes **DOM (data-* atributy)** a **DOM events**.
+Plugin JS `filters.js` je čistý vanilla ES2020, žádné závislosti, spouští se jako IIFE. S externím kódem komunikuje přes **DOM (data-* atributy)**, **DOM events** a poslední stav filtrů v `window.krizkyFilters.lastUpdate`.
 
 ## Custom event `krizky-filters:update`
 
@@ -53,6 +53,17 @@ document.addEventListener("krizky-filters:update", (e) => {
 
 Event se vysílá **po** interním překreslení karet a stránkování — DOM je v tu chvíli konzistentní se `state`.
 
+### Skript, který se spustí později
+
+První událost přijde hned po načtení dat filtru. Skript, který se spustí až po ní, ji nezachytí. Stejný objekt jako v `e.detail` proto najde ve `window.krizkyFilters.lastUpdate`. Než filtry poprvé proběhnou, `window.krizkyFilters` neexistuje.
+
+```javascript
+document.addEventListener("krizky-filters:update", (e) => update(e.detail));
+if (window.krizkyFilters?.lastUpdate) {
+  update(window.krizkyFilters.lastUpdate);
+}
+```
+
 ## Integrace s jinými plugins (např. mapa)
 
 `krizky-filters:update` je stabilní API pro cross-plugin komunikaci. Jakýkoliv další plugin (mapa, analytics, custom counter, export atd.) se může připojit bez přímé závislosti na krizky-filters.
@@ -96,7 +107,7 @@ Plugin ukládá stav do URL — stejný formát jako server-side stránkování:
 
 ```
 Základ:       /vsechna-mista.html
-Stránka N:    /vsechna-mista-N.html
+Stránka N:    /vsechna-mista-N.html   (stránka v adresáři: /mista/N/)
 Filtry:       ?typ=kriz&stitky=baroko,hrbitov
 Kombinace:    /vsechna-mista-2.html?typ=kriz&stitky=baroko
 ```

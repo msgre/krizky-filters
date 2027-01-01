@@ -42,6 +42,10 @@
     parseSortParam,
     compareSortValues,
     sortRecords,
+    pagePath,
+    pageFromPath,
+    publishUpdate,
+    photoSrcset,
   });
 
   // Finite number for finite `number` and non-empty numeric strings, else null.
@@ -253,20 +257,29 @@
 
   // ── URL state ─────────────────────────────────────────────────────────────
 
-  // Equivalent of Python render.page_path(): /base.html → /base-N.html for N>1.
+  // Equivalent of Python render.page_path() for N>1:
+  // /base.html → /base-N.html, /base/ → /base/N/.
   function pagePath(base, pageNum) {
     if (pageNum === 1) {
       return base;
+    }
+    if (base.endsWith('/')) {
+      return `${base}${pageNum}/`;
     }
     const dot = base.lastIndexOf('.');
     return dot < 0 ? `${base}-${pageNum}` : `${base.slice(0, dot)}-${pageNum}${base.slice(dot)}`;
   }
 
   // Parse current page number from URL path using the same scheme as server.
-  function pageFromPath(base) {
-    const path = location.pathname;
+  function pageFromPath(base, path) {
     if (path === base) {
       return 1;
+    }
+    if (base.endsWith('/')) {
+      const dir = path.startsWith(base)
+        ? path.slice(base.length).match(/^(\d+)(?:\/(?:index\.html)?)?$/)
+        : null;
+      return dir ? parseInt(dir[1], 10) : 1;
     }
     const dot = base.lastIndexOf('.');
     if (dot < 0) {
@@ -302,7 +315,7 @@
     currentSort = sortConfig
       ? parseSortParam(params.get(sortConfig.param), sortConfig.options)
       : null;
-    currentPage = pageFromPath(basePath);
+    currentPage = pageFromPath(basePath, location.pathname);
   }
 
   function serializeState() {
@@ -676,18 +689,26 @@
     // Notify other scripts (e.g. custom widgets, map plugin) about the update.
     // `filteredRecords` gives references (no copy), so other plugins can react
     // to filter changes without re-implementing the matcher.
-    document.dispatchEvent(
-      new CustomEvent('krizky-filters:update', {
-        detail: {
-          filtered: filtered.length, // count (subset)
-          total: allRecords.length, // count (full dataset)
-          filteredRecords: filtered, // actual records that matched, in sorted order
-          sort: currentSort ? (currentSort.desc ? '-' : '') + currentSort.field : null,
-          activeState: Object.fromEntries([...state].map(([k, v]) => [k, [...v]])),
-          facets, // null when facets disabled
-        },
-      })
-    );
+    publishUpdate({
+      filtered: filtered.length, // count (subset)
+      total: allRecords.length, // count (full dataset)
+      filteredRecords: filtered, // actual records that matched, in sorted order
+      sort: currentSort ? (currentSort.desc ? '-' : '') + currentSort.field : null,
+      activeState: Object.fromEntries([...state].map(([k, v]) => [k, [...v]])),
+      facets, // null when facets disabled
+    });
+  }
+
+  // The event alone is not enough: a script that starts later (krizky-map waits for
+  // Leaflet) would miss the first one. It can read the same detail from lastUpdate.
+  function publishUpdate(detail) {
+    globalThis.krizkyFilters = { lastUpdate: detail };
+    document.dispatchEvent(new CustomEvent('krizky-filters:update', { detail }));
+  }
+
+  // "{id}_thumb.jpg 330w, {id}_small.jpg 680w" → srcset of one photo.
+  function photoSrcset(pattern, paddedId) {
+    return pattern.replaceAll('{id}', paddedId);
   }
 
   function renderCards(records) {
@@ -767,6 +788,13 @@
         const size = el.dataset.photoSize || 'thumb';
         const fmt = el.dataset.photoFormat || 'jpg';
         const paddedId = String(rowId).padStart(pad, '0');
+        // Responsive variants go first, so that the browser doesn't load `src` in vain.
+        const sources = el.closest('picture')?.querySelectorAll('source') ?? [];
+        [...sources, el].forEach((node) => {
+          if (node.dataset.photoSrcset) {
+            node.srcset = photoSrcset(node.dataset.photoSrcset, paddedId);
+          }
+        });
         el.src = `${config.photosBaseUrl}/${paddedId}_${size}.${fmt}`;
         el.hidden = false;
         // Apply focal point if krizky-photos exposed one for this photo.
