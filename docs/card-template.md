@@ -95,7 +95,7 @@ Sestaví URL fotky z ID záznamu, velikosti a formátu — používá `sources.p
      data-photo-size="thumb"
      data-photo-format="jpg"
      data-photo-pad="3"
-     alt="{{ record.nazev }}"
+     alt=""
      loading="lazy">
 ```
 
@@ -112,6 +112,8 @@ JS:
 - Nastaví `el.src` a připne `onload` (odebere `.placeholder` z parent `[data-thumb]`) a `onerror` (schová `<img>`)
 - Když ID chybí nebo `photosBaseUrl` není nastaven, element skryje
 - Pokud je nainstalován plugin `krizky-photos` a pro dané ID existuje záznam ve `window.krizkyPhotos.focalPoints`, nastaví na elementu `style.objectPosition` — obrázek zůstane vycentrovaný na stejný bod jako v SSR verzi (např. hlavy postav)
+
+`alt` nechte prázdný. Předloha se vykreslí jednou s prvním záznamem a JS `alt` nemění, takže by všechny karty měly popisek podle prvního místa. Název je hned pod fotkou.
 
 Pattern pro placeholder chování:
 
@@ -186,7 +188,7 @@ Datum musí být v JSONu jako ISO string (např. `"2026-08-15"` nebo `"2026-08-1
          data-field-photo="id_radku"
          data-photo-size="thumb"
          data-photo-format="jpg"
-         alt="{{ record.nazev }}"
+         alt=""
          loading="lazy">
   </div>
 
